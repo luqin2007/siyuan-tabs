@@ -159,6 +159,9 @@ function renderTabs(sbElement: HTMLElement, protyle: Protyle): void {
 // Observe title paragraph changes to keep nav bar in sync
     setupTitleObservers(sbElement, tabs);
 
+    // Watch for editor re-renders that remove our nav bar
+    setupDomObserver(sbElement, protyle);
+
     // Mark as rendered with version
     sbElement.setAttribute('data-tabs-version', TABS_VERSION);
 
@@ -253,6 +256,43 @@ function setupTitleObservers(sbElement: HTMLElement, tabs: TabInfo[]): void {
             childList: true,
             subtree: true,
         });
+    });
+}
+
+/**
+ * Watch the super block for structural changes. When the editor re-renders
+ * the block (e.g. after editing content), it removes our injected nav bar
+ * and CSS classes. This observer detects that and re-renders the tabs.
+ */
+function setupDomObserver(sbElement: HTMLElement, protyle: Protyle): void {
+    let reRenderTimeout: ReturnType<typeof setTimeout> | null = null;
+
+    const observer = new MutationObserver((mutations) => {
+        // Only care if the nav bar was removed
+        const navRemoved = mutations.some(m => {
+            return Array.from(m.removedNodes).some(n => {
+                return n instanceof HTMLElement && (
+                    n.classList.contains('tabs-nav') ||
+                    n.querySelector('.tabs-nav')
+                );
+            });
+        });
+
+        if (navRemoved && !reRenderTimeout) {
+            // Debounce: schedule re-render after a short delay
+            reRenderTimeout = setTimeout(() => {
+                reRenderTimeout = null;
+                // Only re-render if the nav is still missing
+                if (!sbElement.querySelector('.tabs-nav')) {
+                    cleanPreviousRender(sbElement);
+                    renderTabs(sbElement, protyle);
+                }
+            }, 100);
+        }
+    });
+
+    observer.observe(sbElement, {
+        childList: true,
     });
 }
 
