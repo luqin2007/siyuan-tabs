@@ -10,7 +10,12 @@
  * SiYuan's editor can always find them. Only CSS classes are toggled.
  */
 
-import { Protyle, fetchPost, Constants, Lute } from "siyuan";
+import { Protyle, fetchPost, Constants } from "siyuan";
+
+// Lute is a global in SiYuan's runtime, not importable as a module
+declare const Lute: {
+    NewNodeID(): string;
+};
 
 // ============================================================================
 // Types
