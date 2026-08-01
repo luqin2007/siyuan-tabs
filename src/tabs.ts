@@ -334,6 +334,7 @@ function buildTabsNav(
             delBtn.addEventListener('click', (e) => {
                 e.preventDefault();
                 e.stopPropagation();
+                console.log('[siyuan-tabs] Delete tab clicked, index:', index);
                 deleteTab(sbElement, index);
             });
             item.appendChild(delBtn);
@@ -357,6 +358,7 @@ function buildTabsNav(
     addBtn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
+        console.log('[siyuan-tabs] Add tab clicked');
         addTab(sbElement, tabs.length);
     });
     nav.appendChild(addBtn);
