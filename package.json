@@ -1,11 +1,11 @@
 {
-  "name": "plugin-sample-vite-svelte",
-  "version": "0.4.1",
+  "name": "siyuan-tabs",
+  "version": "0.1.0",
   "type": "module",
-  "description": "This is a sample plugin based on vite and svelte for Siyuan (https://b3log.org/siyuan)",
-  "repository": "",
-  "homepage": "",
-  "author": "frostime",
+  "description": "Organize content into tabs using super blocks in SiYuan",
+  "repository": "https://github.com/luqin2007/siyuan-tabs",
+  "homepage": "https://github.com/luqin2007/siyuan-tabs",
+  "author": "luqin2007",
   "license": "MIT",
   "scripts": {
     "dev": "run-p dev:app dev:kernel",

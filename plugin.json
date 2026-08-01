@@ -1,8 +1,8 @@
 {
-  "name": "plugin-sample-vite-svelte",
-  "author": "frostime",
-  "url": "https://github.com/siyuan-note/plugin-sample-vite-svelte",
-  "version": "0.4.1",
+  "name": "siyuan-tabs",
+  "author": "luqin2007",
+  "url": "https://github.com/luqin2007/siyuan-tabs",
+  "version": "0.1.0",
   "minAppVersion": "3.7.0",
   "kernels": [
     "windows",
@@ -32,12 +32,12 @@
     "desktop-window"
   ],
   "displayName": {
-    "default": "Plugin sample with vite and svelte",
-    "zh-CN": "插件样例 vite + svelte 版"
+    "default": "Tabs",
+    "zh-CN": "标签页"
   },
   "description": {
-    "default": "SiYuan plugin sample with vite and svelte",
-    "zh-CN": "使用 vite 和 svelte 开发的思源插件样例"
+    "default": "Organize content into tabs using super blocks",
+    "zh-CN": "使用超级块将内容组织为标签页"
   },
   "readme": {
     "default": "README.md",
@@ -52,7 +52,9 @@
     ]
   },
   "keywords": [
-    "sample",
-    "示例"
+    "tabs",
+    "标签页",
+    "superblock",
+    "超级块"
   ]
 }

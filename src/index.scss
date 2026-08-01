@@ -1,0 +1,233 @@
+/* ========================================
+   Siyuan Tabs Plugin — CSS Styles
+   Adapted from obsidian-tabs for SiYuan
+   ======================================== */
+
+/* ---------- CSS Custom Properties ---------- */
+.sb[custom-tabs] {
+  --tabs-border-color: var(--b3-border-color);
+  --tabs-nav-item-active-color: var(--b3-theme-primary);
+  --tabs-nav-item-hover-color: var(--b3-theme-primary-light);
+  --tabs-contents-padding: 0.25em 2em;
+
+  display: flex;
+  margin: 2px;
+  flex-direction: column;
+}
+
+/* ---------- Tab Navigation Bar ---------- */
+.sb[custom-tabs] .tabs-nav {
+  display: inline-flex;
+  width: 100%;
+  justify-content: space-between;
+}
+
+.sb[custom-tabs] .tabs-nav .tabs-nav-item-wrapper {
+  display: flex;
+  position: relative;
+  margin-bottom: 0;
+  overflow-x: auto;
+  padding: 0;
+}
+
+.sb[custom-tabs] .tabs-nav .tabs-nav-item-wrapper::-webkit-scrollbar {
+  display: none;
+}
+
+/* ---------- Tab Navigation Item ---------- */
+.sb[custom-tabs] .tabs-nav-item {
+  position: relative;
+  cursor: pointer;
+  padding: 5px 16px;
+  font-size: 16px;
+  font-weight: bold;
+  user-select: none;
+  white-space: nowrap;
+  border-width: 0 0 3px;
+  border-style: solid;
+  border-color: transparent;
+  transition: border-bottom 0.1s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.sb[custom-tabs] .tabs-nav-item .tabs-nav-item-md {
+  pointer-events: none;
+}
+
+.sb[custom-tabs] .tabs-nav-item .tabs-nav-item-md p {
+  margin: 0;
+}
+
+.sb[custom-tabs] .tabs-nav-item.tabs-nav-item-active {
+  color: var(--tabs-nav-item-active-color);
+  border-color: var(--tabs-nav-item-active-color);
+}
+
+.sb[custom-tabs] .tabs-nav-item:not(.tabs-nav-item-active):hover {
+  border-color: var(--tabs-nav-item-hover-color);
+}
+
+/* ---------- Tab Contents ---------- */
+.sb[custom-tabs] .tabs-contents {
+  width: 100%;
+  padding: var(--tabs-contents-padding, 0.25em 2em);
+  overflow: auto;
+}
+
+.sb[custom-tabs] .tabs-contents .tabs-content {
+  display: none;
+}
+
+.sb[custom-tabs] .tabs-contents .tabs-content.tabs-content-active {
+  display: block;
+}
+
+.sb[custom-tabs] .tabs-contents.tabs-contents-hidden {
+  display: none;
+}
+
+/* ---------- Position: Top (default) ---------- */
+.sb[custom-tabs][custom-tabs="top"] {
+  flex-direction: column;
+}
+.sb[custom-tabs][custom-tabs="top"] .tabs-nav .tabs-nav-item {
+  border-width: 0 0 3px;
+}
+.sb[custom-tabs][custom-tabs="top"] .tabs-nav .tabs-nav-item.tabs-nav-item-active {
+  border-color: var(--tabs-nav-item-active-color);
+}
+.sb[custom-tabs][custom-tabs="top"] .tabs-nav .tabs-nav-item:not(.tabs-nav-item-active):hover {
+  border-color: var(--tabs-nav-item-hover-color);
+}
+
+/* ---------- Position: Bottom ---------- */
+.sb[custom-tabs][custom-tabs="bottom"] {
+  flex-direction: column-reverse;
+}
+.sb[custom-tabs][custom-tabs="bottom"] .tabs-nav .tabs-nav-item {
+  border-width: 0 0 3px;
+}
+.sb[custom-tabs][custom-tabs="bottom"] .tabs-nav .tabs-nav-item.tabs-nav-item-active {
+  border-color: var(--tabs-nav-item-active-color);
+}
+.sb[custom-tabs][custom-tabs="bottom"] .tabs-nav .tabs-nav-item:not(.tabs-nav-item-active):hover {
+  border-color: var(--tabs-nav-item-hover-color);
+}
+
+/* ---------- Position: Left ---------- */
+.sb[custom-tabs][custom-tabs="left"] {
+  flex-direction: row;
+}
+.sb[custom-tabs][custom-tabs="left"] > .tabs-nav {
+  display: flex;
+  width: auto;
+  max-width: 20%;
+  flex-direction: column;
+}
+.sb[custom-tabs][custom-tabs="left"] > .tabs-nav > .tabs-nav-item-wrapper {
+  flex-direction: column;
+}
+.sb[custom-tabs][custom-tabs="left"] > .tabs-nav > .tabs-nav-item-wrapper > .tabs-nav-item {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-width: 0 3px 0 0;
+}
+.sb[custom-tabs][custom-tabs="left"] > .tabs-nav > .tabs-nav-item-wrapper > .tabs-nav-item.tabs-nav-item-active {
+  border-color: var(--tabs-nav-item-active-color);
+}
+.sb[custom-tabs][custom-tabs="left"] > .tabs-nav > .tabs-nav-item-wrapper > .tabs-nav-item:not(.tabs-nav-item-active):hover {
+  border-color: var(--tabs-nav-item-hover-color);
+}
+
+/* ---------- Position: Right ---------- */
+.sb[custom-tabs][custom-tabs="right"] {
+  flex-direction: row-reverse;
+}
+.sb[custom-tabs][custom-tabs="right"] > .tabs-nav {
+  display: flex;
+  width: auto;
+  max-width: 20%;
+  flex-direction: column;
+}
+.sb[custom-tabs][custom-tabs="right"] > .tabs-nav > .tabs-nav-item-wrapper {
+  flex-direction: column;
+}
+.sb[custom-tabs][custom-tabs="right"] > .tabs-nav > .tabs-nav-item-wrapper > .tabs-nav-item {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-width: 0 3px 0 0;
+}
+.sb[custom-tabs][custom-tabs="right"] > .tabs-nav > .tabs-nav-item-wrapper > .tabs-nav-item.tabs-nav-item-active {
+  border-color: var(--tabs-nav-item-active-color);
+}
+.sb[custom-tabs][custom-tabs="right"] > .tabs-nav > .tabs-nav-item-wrapper > .tabs-nav-item:not(.tabs-nav-item-active):hover {
+  border-color: var(--tabs-nav-item-hover-color);
+}
+
+/* ---------- Border: Always ---------- */
+.sb[custom-tabs][custom-tabs-border="always"] {
+  box-shadow:
+    0 0 0 1px var(--tabs-border-color),
+    inset 0 0 0 1px var(--tabs-border-color);
+  border-radius: var(--b3-border-radius, 4px);
+}
+
+/* ---------- Border: Hover ---------- */
+.sb[custom-tabs][custom-tabs-border="hover"] {
+  box-shadow: none;
+  border-radius: var(--b3-border-radius, 4px);
+}
+
+.sb[custom-tabs][custom-tabs-border="hover"]:hover {
+  box-shadow:
+    0 0 0 1px var(--tabs-border-color),
+    inset 0 0 0 1px var(--tabs-border-color);
+  border-radius: var(--b3-border-radius, 4px);
+}
+
+/* ---------- Border: None ---------- */
+.sb[custom-tabs][custom-tabs-border="none"] {
+  /* No additional styles */
+}
+
+/* ---------- Content Max Height ---------- */
+.sb[custom-tabs] > .tabs-contents {
+  max-height: var(--tabs-max-height, 100%);
+}
+
+/* ---------- Hidden Title Paragraphs ---------- */
+.sb[custom-tabs] > .protyle-attr {
+  /* Attribute display is still visible */
+}
+
+/* Title paragraphs are hidden - their content is shown in the tab nav */
+.sb[custom-tabs] > .tabs-title-paragraph {
+  display: none;
+}
+
+/* ---------- Mobile Responsive ---------- */
+@media screen and (max-width: 620px) {
+  .sb[custom-tabs][custom-tabs="left"],
+  .sb[custom-tabs][custom-tabs="right"] {
+    flex-direction: column;
+  }
+  .sb[custom-tabs][custom-tabs="left"] > .tabs-nav,
+  .sb[custom-tabs][custom-tabs="right"] > .tabs-nav {
+    max-width: 100%;
+    flex-direction: row;
+  }
+  .sb[custom-tabs][custom-tabs="left"] > .tabs-nav > .tabs-nav-item-wrapper,
+  .sb[custom-tabs][custom-tabs="right"] > .tabs-nav > .tabs-nav-item-wrapper {
+    flex-direction: row;
+  }
+  .sb[custom-tabs][custom-tabs="left"] > .tabs-nav > .tabs-nav-item-wrapper > .tabs-nav-item,
+  .sb[custom-tabs][custom-tabs="right"] > .tabs-nav > .tabs-nav-item-wrapper > .tabs-nav-item {
+    border-width: 0 0 3px;
+    border-color: transparent;
+  }
+  .sb[custom-tabs][custom-tabs="left"] > .tabs-nav > .tabs-nav-item-wrapper > .tabs-nav-item.tabs-nav-item-active,
+  .sb[custom-tabs][custom-tabs="right"] > .tabs-nav > .tabs-nav-item-wrapper > .tabs-nav-item.tabs-nav-item-active {
+    border-color: var(--tabs-nav-item-active-color);
+  }
+}
