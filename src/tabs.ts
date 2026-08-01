@@ -192,7 +192,8 @@ function parseTabInfos(sbElement: HTMLElement): TabInfo[] {
     const children = Array.from(sbElement.children);
 
     const blockChildren = children.filter(
-        child => !child.classList.contains('protyle-attr')
+        child => !child.classList.contains('protyle-attr') &&
+                  !child.classList.contains('tabs-nav')
     );
 
     for (let i = 0; i < blockChildren.length - 1; i += 2) {
@@ -334,7 +335,6 @@ function buildTabsNav(
             delBtn.addEventListener('click', (e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                console.log('[siyuan-tabs] Delete tab clicked, index:', index);
                 deleteTab(sbElement, index);
             });
             item.appendChild(delBtn);
