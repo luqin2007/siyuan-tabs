@@ -45,20 +45,25 @@ const DEFAULT_CONFIG: TabsConfig = {
 // Public API
 // ============================================================================
 
+const TABS_VERSION = "2"; // Bump when DOM structure changes
+
 /**
  * Main entry point. Called when a document is loaded or dynamic content is appended.
- * Finds all unprocessed tabs super blocks and renders them.
+ * Finds all unprocessed or outdated tabs super blocks and renders them.
  */
 export function processTabs(protyle: Protyle): void {
     const wysiwygElement = protyle.wysiwyg?.element;
     if (!wysiwygElement) return;
 
+    // Process unrendered tabs AND tabs with outdated version
     const sbElements = wysiwygElement.querySelectorAll<HTMLElement>(
-        '.sb[custom-tabs]:not([data-tabs-rendered])'
+        '.sb[custom-tabs]:not([data-tabs-version="' + TABS_VERSION + '"])'
     );
 
     sbElements.forEach((sbElement) => {
         try {
+            // Clean up any previous rendering artifacts
+            cleanPreviousRender(sbElement);
             renderTabs(sbElement, protyle);
         } catch (e) {
             console.error('[siyuan-tabs] Failed to render tabs:', e);
@@ -69,6 +74,43 @@ export function processTabs(protyle: Protyle): void {
 // ============================================================================
 // Rendering
 // ============================================================================
+
+/**
+ * Clean up any artifacts from a previous render pass (old nav bars, wrapper divs).
+ * This is needed when the plugin version changes and tabs need re-rendering.
+ */
+function cleanPreviousRender(sbElement: HTMLElement): void {
+    // Remove old nav bars
+    sbElement.querySelectorAll('.tabs-nav').forEach(el => el.remove());
+
+    // Remove old wrapper divs (tabs-contents)
+    sbElement.querySelectorAll('.tabs-contents').forEach(el => {
+        // Move children back to the parent before removing the wrapper
+        while (el.firstChild) {
+            el.parentNode!.insertBefore(el.firstChild, el);
+        }
+        el.remove();
+    });
+
+    // Remove old tabs-content classes from content blocks
+    sbElement.querySelectorAll('.tabs-content, .tabs-content-active').forEach(el => {
+        el.classList.remove('tabs-content', 'tabs-content-active');
+    });
+
+    // Remove old title paragraph hiding
+    sbElement.querySelectorAll('.tabs-title-paragraph').forEach(el => {
+        el.classList.remove('tabs-title-paragraph');
+    });
+
+    // Remove old border classes
+    ['tabs-border-always', 'tabs-border-hover', 'tabs-border-none'].forEach(cls => {
+        sbElement.classList.remove(cls);
+    });
+
+    // Remove old version marker
+    sbElement.removeAttribute('data-tabs-rendered');
+    sbElement.removeAttribute('data-tabs-version');
+}
 
 /**
  * Render a single super block as a tabbed interface.
@@ -114,11 +156,11 @@ function renderTabs(sbElement: HTMLElement, protyle: Protyle): void {
         sbElement.style.setProperty('--tabs-border-color', config.borderColor);
     }
 
-    // Observe title paragraph changes to keep nav bar in sync
+// Observe title paragraph changes to keep nav bar in sync
     setupTitleObservers(sbElement, tabs);
 
-    // Mark as rendered
-    sbElement.setAttribute('data-tabs-rendered', 'true');
+    // Mark as rendered with version
+    sbElement.setAttribute('data-tabs-version', TABS_VERSION);
 
     // Store the protyle reference for tab switching
     (sbElement as any).__tabsProtyle = protyle;
