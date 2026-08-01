@@ -126,7 +126,8 @@ function renderTabs(sbElement: HTMLElement, protyle: Protyle): void {
 
     // Build the tab navigation bar and insert it at the top of the super block
     const nav = buildTabsNav(sbElement, tabs, config);
-    const firstChild = sbElement.querySelector('.protyle-attr') || sbElement.firstChild;
+    const sbAttr = sbElement.querySelector(':scope > .protyle-attr');
+    const firstChild = sbAttr || sbElement.firstElementChild;
     if (firstChild) {
         firstChild.insertAdjacentElement('afterend', nav);
     } else {
