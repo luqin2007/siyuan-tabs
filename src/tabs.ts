@@ -10,7 +10,7 @@
  * SiYuan's editor can always find them. Only CSS classes are toggled.
  */
 
-import { Protyle, fetchPost } from "siyuan";
+import { Protyle, fetchPost, Constants, Lute } from "siyuan";
 
 // ============================================================================
 // Types
@@ -327,6 +327,21 @@ function buildTabsNav(
         md.textContent = tab.title;
 
         item.appendChild(md);
+
+        // Delete button (×) on each tab
+        if (tabs.length > 1) {
+            const delBtn = document.createElement('span');
+            delBtn.className = 'tabs-nav-item-del';
+            delBtn.textContent = '×';
+            delBtn.title = 'Delete tab';
+            delBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                deleteTab(sbElement, index);
+            });
+            item.appendChild(delBtn);
+        }
+
         item.addEventListener('click', (e) => {
             handleTabClick(e, item);
         });
@@ -336,6 +351,19 @@ function buildTabsNav(
     });
 
     nav.appendChild(wrapper);
+
+    // Add tab button (+)
+    const addBtn = document.createElement('span');
+    addBtn.className = 'tabs-nav-add';
+    addBtn.textContent = '+';
+    addBtn.title = 'Add tab';
+    addBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        addTab(sbElement, tabs.length);
+    });
+    nav.appendChild(addBtn);
+
     return nav;
 }
 
@@ -387,6 +415,64 @@ function persistActiveIndex(sbElement: HTMLElement, index: number): void {
         },
     }, () => {
         // Attribute updated
+    });
+}
+
+// ============================================================================
+// Tab Management (Add / Delete)
+// ============================================================================
+
+function addTab(sbElement: HTMLElement, newIndex: number): void {
+    const nodeId = sbElement.getAttribute('data-node-id');
+    if (!nodeId) return;
+
+    // Find the last content block to insert after it
+    const contentBlocks = sbElement.querySelectorAll<HTMLElement>(
+        '.sb[data-type="NodeSuperBlock"].tabs-content'
+    );
+    const lastContent = contentBlocks[contentBlocks.length - 1];
+    const lastContentId = lastContent?.getAttribute('data-node-id');
+
+    const tabTitle = `Tab ${newIndex + 1}`;
+    const tabContent = 'New tab content';
+
+    // Build HTML for new paragraph + super block pair
+    const html = `<div data-node-id="${Lute.NewNodeID()}" data-type="NodeParagraph" class="p"><div contenteditable="true">${tabTitle}</div><div class="protyle-attr" contenteditable="false">${Constants.ZWSP}</div></div>` +
+        `<div data-node-id="${Lute.NewNodeID()}" data-type="NodeSuperBlock" class="sb" data-sb-layout="row"><div class="protyle-attr" contenteditable="false">${Constants.ZWSP}</div><div data-node-id="${Lute.NewNodeID()}" data-type="NodeParagraph" class="p"><div contenteditable="true">${tabContent}</div><div class="protyle-attr" contenteditable="false">${Constants.ZWSP}</div></div></div>`;
+
+    fetchPost('/api/block/appendBlock', {
+        dataType: 'dom',
+        data: html,
+        parentID: nodeId,
+    }, () => {
+        // Editor will broadcast the change and re-render; our observer restores tabs
+    });
+}
+
+function deleteTab(sbElement: HTMLElement, index: number): void {
+    const tabs = parseTabInfos(sbElement);
+    if (index < 0 || index >= tabs.length) return;
+    if (tabs.length <= 1) return; // Don't delete the last tab
+
+    const tab = tabs[index];
+    const titleId = tab.titleElement.getAttribute('data-node-id');
+    const contentId = tab.contentElement.getAttribute('data-node-id');
+
+    if (!titleId || !contentId) return;
+
+    // Delete the content block first, then the title
+    fetchPost('/api/block/deleteBlock', { id: contentId }, () => {
+        fetchPost('/api/block/deleteBlock', { id: titleId }, () => {
+            // If we deleted the active tab, switch to the first tab
+            const currentActive = parseInt(sbElement.getAttribute('custom-tabs-active') || '0', 10);
+            if (currentActive >= index) {
+                const newActive = Math.max(0, index - 1);
+                fetchPost('/api/attr/setBlockAttrs', {
+                    id: sbElement.getAttribute('data-node-id'),
+                    attrs: { 'custom-tabs-active': String(newActive) },
+                }, () => {});
+            }
+        });
     });
 }
 
