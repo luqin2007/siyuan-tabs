@@ -67,22 +67,21 @@
 }
 
 /* ---------- Tab Contents ---------- */
-.sb[custom-tabs] .tabs-contents {
-  width: 100%;
+/* Content blocks are the original super blocks, marked with tabs-content class.
+   They stay in their original DOM positions — no re-parenting. */
+.sb[custom-tabs] > .sb.tabs-content {
+  display: none;
   padding: var(--tabs-contents-padding, 0.25em 2em);
   overflow: auto;
 }
 
-.sb[custom-tabs] .tabs-contents .tabs-content {
-  display: none;
-}
-
-.sb[custom-tabs] .tabs-contents .tabs-content.tabs-content-active {
+.sb[custom-tabs] > .sb.tabs-content.tabs-content-active {
   display: block;
 }
 
-.sb[custom-tabs] .tabs-contents.tabs-contents-hidden {
-  display: none;
+/* Padding container for the active content area */
+.sb[custom-tabs] > .sb.tabs-content-active {
+  padding: var(--tabs-contents-padding, 0.25em 2em);
 }
 
 /* ---------- Position: Top (default) ---------- */
@@ -104,7 +103,7 @@
   flex-direction: column-reverse;
 }
 .sb[custom-tabs][custom-tabs="bottom"] .tabs-nav .tabs-nav-item {
-  border-width: 0 0 3px;
+  border-width: 3px 0 0;
 }
 .sb[custom-tabs][custom-tabs="bottom"] .tabs-nav .tabs-nav-item.tabs-nav-item-active {
   border-color: var(--tabs-nav-item-active-color);
@@ -156,7 +155,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  border-width: 0 3px 0 0;
+  border-width: 0 0 0 3px;
 }
 .sb[custom-tabs][custom-tabs="right"] > .tabs-nav > .tabs-nav-item-wrapper > .tabs-nav-item.tabs-nav-item-active {
   border-color: var(--tabs-nav-item-active-color);
@@ -192,7 +191,7 @@
 }
 
 /* ---------- Content Max Height ---------- */
-.sb[custom-tabs] > .tabs-contents {
+.sb[custom-tabs] > .sb.tabs-content {
   max-height: var(--tabs-max-height, 100%);
 }
 

@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(\"/c/Program Files/Git/bin/git\" -C \"C:/Dev/projects/siyuan-tabs\" status)",
+      "Bash('/c/Program Files/Git/bin/git' add package.json plugin.json public/i18n/en.json public/i18n/zh-CN.json src/hello.svelte src/index.scss src/index.ts src/setting-example.svelte src/tabs.ts CLAUDE.md)",
+      "Bash('/c/Program Files/Git/bin/git' rm --cached src/hello.svelte src/setting-example.svelte)",
+      "Bash('/c/Program Files/Git/bin/git' status)",
+      "Bash('/c/Program Files/Git/bin/git' config user.email luqin2007@users.noreply.github.com)",
+      "Bash('/c/Program Files/Git/bin/git' config user.name luqin2007)",
+      "Bash('/c/Program Files/Git/bin/git' commit -m 'feat: implement tabs plugin using super blocks and custom attributes *)",
+      "Bash('/c/Program Files/Git/bin/git' push origin main)",
+      "Read(//c/Program Files/GitHub CLI//**)",
+      "Read(//c/Users/lq200/AppData/Local/**)",
+      "Bash(gh auth *)",
+      "Bash(# Find gh executable *)"
+    ]
+  }
+}

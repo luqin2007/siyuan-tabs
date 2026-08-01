@@ -4,6 +4,10 @@
  * Processes super blocks with custom-tabs attribute and renders them
  * as tabbed interfaces. Each tab is defined by a paragraph block (title)
  * followed by a super block (content).
+ *
+ * IMPORTANT: This module does NOT move or re-parent any DOM elements.
+ * Content blocks stay in their original positions in the DOM tree so that
+ * SiYuan's editor can always find them. Only CSS classes are toggled.
  */
 
 import { Protyle, fetchPost } from "siyuan";
@@ -19,10 +23,11 @@ export interface TabsConfig {
     activeIndex: number;
 }
 
-export interface TabInfo {
+interface TabInfo {
     title: string;
     titleElement: HTMLElement;
     contentElement: HTMLElement;
+    navItem: HTMLElement;
 }
 
 // ============================================================================
@@ -67,39 +72,50 @@ export function processTabs(protyle: Protyle): void {
 
 /**
  * Render a single super block as a tabbed interface.
+ * Does NOT move any DOM elements — only adds CSS classes and a nav bar.
  */
 function renderTabs(sbElement: HTMLElement, protyle: Protyle): void {
     const config = readTabsConfig(sbElement);
     const tabs = parseTabInfos(sbElement);
 
     if (tabs.length < 2) {
-        // Need at least 2 tabs for a meaningful tabbed interface
         return;
     }
 
-    // Build the tab navigation bar
-    const titles = tabs.map(t => t.title);
-    const nav = buildTabsNav(titles, config);
+    // Build the tab navigation bar and insert it at the top of the super block
+    const nav = buildTabsNav(sbElement, tabs, config);
+    const firstChild = sbElement.querySelector('.protyle-attr') || sbElement.firstChild;
+    if (firstChild) {
+        firstChild.insertAdjacentElement('afterend', nav);
+    } else {
+        sbElement.appendChild(nav);
+    }
 
-    // Build the contents wrapper
-    const contents = buildTabsContents(sbElement, tabs, config);
-
-    // Insert the navigation bar and contents wrapper
-    // The nav goes before the contents, replacing the title paragraphs
-    sbElement.insertBefore(nav, tabs[0].titleElement);
-
-    // Hide the title paragraphs
-    tabs.forEach(tab => {
+    // Hide title paragraphs and mark content blocks — no DOM movement
+    tabs.forEach((tab, index) => {
+        // Hide the title paragraph (its text is shown in the nav bar)
         tab.titleElement.classList.add('tabs-title-paragraph');
+
+        // Mark content block as a tab content panel
+        tab.contentElement.classList.add('tabs-content');
+        if (index === config.activeIndex) {
+            tab.contentElement.classList.add('tabs-content-active');
+        }
+        tab.contentElement.setAttribute('data-tab-index', String(index));
     });
 
     // Apply border class
-    sbElement.classList.add(`tabs-border-${config.border}`);
+    if (config.border !== 'none') {
+        sbElement.classList.add(`tabs-border-${config.border}`);
+    }
 
     // Apply border color if set
     if (config.borderColor) {
         sbElement.style.setProperty('--tabs-border-color', config.borderColor);
     }
+
+    // Observe title paragraph changes to keep nav bar in sync
+    setupTitleObservers(sbElement, tabs);
 
     // Mark as rendered
     sbElement.setAttribute('data-tabs-rendered', 'true');
@@ -112,9 +128,6 @@ function renderTabs(sbElement: HTMLElement, protyle: Protyle): void {
 // Parsing
 // ============================================================================
 
-/**
- * Read the tabs configuration from the super block's attributes.
- */
 function readTabsConfig(sbElement: HTMLElement): TabsConfig {
     const position = (sbElement.getAttribute('custom-tabs') as TabsConfig['position']) || DEFAULT_CONFIG.position;
     const border = (sbElement.getAttribute('custom-tabs-border') as TabsConfig['border']) || DEFAULT_CONFIG.border;
@@ -124,67 +137,81 @@ function readTabsConfig(sbElement: HTMLElement): TabsConfig {
     return { position, border, borderColor, activeIndex };
 }
 
-/**
- * Parse the super block's child elements to extract tab information.
- * Child elements are expected in pairs: [paragraph (title), super block (content)].
- */
 function parseTabInfos(sbElement: HTMLElement): TabInfo[] {
     const tabs: TabInfo[] = [];
     const children = Array.from(sbElement.children);
 
-    // Skip the protyle-attr element (attribute display area)
     const blockChildren = children.filter(
         child => !child.classList.contains('protyle-attr')
     );
 
-    // Process in pairs: [title paragraph, content super block]
     for (let i = 0; i < blockChildren.length - 1; i += 2) {
         const titleEl = blockChildren[i] as HTMLElement;
         const contentEl = blockChildren[i + 1] as HTMLElement;
 
-        // Validate: title must be a paragraph, content must be a super block
         if (!isParagraph(titleEl) || !isSuperBlock(contentEl)) {
             continue;
         }
 
-        // Extract title text from the paragraph's content
         const title = extractBlockText(titleEl);
 
         tabs.push({
             title: title || `Tab ${tabs.length + 1}`,
             titleElement: titleEl,
             contentElement: contentEl,
+            navItem: null as any, // populated by buildTabsNav
         });
     }
 
     return tabs;
 }
 
-/**
- * Check if a DOM element is a paragraph block.
- */
 function isParagraph(el: HTMLElement): boolean {
     return el.getAttribute('data-type') === 'NodeParagraph';
 }
 
-/**
- * Check if a DOM element is a super block (and NOT a tabs container itself).
- */
 function isSuperBlock(el: HTMLElement): boolean {
     return el.getAttribute('data-type') === 'NodeSuperBlock';
 }
 
-/**
- * Extract the plain text content from a paragraph block's DOM element.
- */
 function extractBlockText(el: HTMLElement): string {
-    // In SiYuan's editor, the text content is in a [contenteditable] element
     const editable = el.querySelector('[contenteditable="true"]');
     if (editable) {
         return editable.textContent?.trim() || '';
     }
-    // Fallback: use the element's text content
     return el.textContent?.trim() || '';
+}
+
+// ============================================================================
+// Title Synchronization
+// ============================================================================
+
+/**
+ * Observe title paragraph blocks for text changes and update the
+ * corresponding nav item text. This keeps the nav bar in sync when
+ * the user edits a tab title directly in the paragraph block.
+ */
+function setupTitleObservers(sbElement: HTMLElement, tabs: TabInfo[]): void {
+    tabs.forEach((tab, index) => {
+        const editable = tab.titleElement.querySelector('[contenteditable="true"]');
+        if (!editable) return;
+
+        const observer = new MutationObserver(() => {
+            const newTitle = extractBlockText(tab.titleElement);
+            const navItem = sbElement.querySelector<HTMLElement>(
+                `.tabs-nav-item[data-tab-index="${index}"] .tabs-nav-item-md`
+            );
+            if (navItem && newTitle) {
+                navItem.textContent = newTitle;
+            }
+        });
+
+        observer.observe(editable, {
+            characterData: true,
+            childList: true,
+            subtree: true,
+        });
+    });
 }
 
 // ============================================================================
@@ -192,16 +219,20 @@ function extractBlockText(el: HTMLElement): string {
 // ============================================================================
 
 /**
- * Build the tab navigation bar DOM element.
+ * Build the tab navigation bar and populate tab.navItem references.
  */
-function buildTabsNav(titles: string[], config: TabsConfig): HTMLElement {
+function buildTabsNav(
+    sbElement: HTMLElement,
+    tabs: TabInfo[],
+    config: TabsConfig
+): HTMLElement {
     const nav = document.createElement('div');
     nav.className = 'tabs-nav';
 
     const wrapper = document.createElement('div');
     wrapper.className = 'tabs-nav-item-wrapper';
 
-    titles.forEach((title, index) => {
+    tabs.forEach((tab, index) => {
         const item = document.createElement('div');
         item.className = 'tabs-nav-item';
         if (index === config.activeIndex) {
@@ -211,7 +242,7 @@ function buildTabsNav(titles: string[], config: TabsConfig): HTMLElement {
 
         const md = document.createElement('div');
         md.className = 'tabs-nav-item-md';
-        md.textContent = title;
+        md.textContent = tab.title;
 
         item.appendChild(md);
         item.addEventListener('click', (e) => {
@@ -219,52 +250,17 @@ function buildTabsNav(titles: string[], config: TabsConfig): HTMLElement {
         });
 
         wrapper.appendChild(item);
+        tab.navItem = item;
     });
 
     nav.appendChild(wrapper);
     return nav;
 }
 
-/**
- * Build the contents wrapper that holds all tab content panels.
- */
-function buildTabsContents(
-    sbElement: HTMLElement,
-    tabs: TabInfo[],
-    config: TabsConfig
-): HTMLElement {
-    const contents = document.createElement('div');
-    contents.className = 'tabs-contents';
-
-    tabs.forEach((tab, index) => {
-        const contentPanel = document.createElement('div');
-        contentPanel.className = 'tabs-content';
-        if (index === config.activeIndex) {
-            contentPanel.classList.add('tabs-content-active');
-        }
-        contentPanel.setAttribute('data-tab-index', String(index));
-
-        // Move the content super block into this panel
-        contentPanel.appendChild(tab.contentElement);
-
-        contents.appendChild(contentPanel);
-    });
-
-    // Insert the contents wrapper after the last tab's title element
-    // (titles are still in the DOM, contents will be inserted after)
-    const lastTitle = tabs[tabs.length - 1].titleElement;
-    lastTitle.insertAdjacentElement('afterend', contents);
-
-    return contents;
-}
-
 // ============================================================================
 // Tab Switching
 // ============================================================================
 
-/**
- * Handle a tab click event.
- */
 function handleTabClick(event: MouseEvent, navItem: HTMLElement): void {
     event.preventDefault();
     event.stopPropagation();
@@ -276,37 +272,25 @@ function handleTabClick(event: MouseEvent, navItem: HTMLElement): void {
     switchTab(sbElement, index);
 }
 
-/**
- * Switch to the specified tab index.
- */
 function switchTab(sbElement: HTMLElement, index: number): void {
     // Update nav items
     const navItems = sbElement.querySelectorAll<HTMLElement>('.tabs-nav-item');
     navItems.forEach((item, i) => {
-        if (i === index) {
-            item.classList.add('tabs-nav-item-active');
-        } else {
-            item.classList.remove('tabs-nav-item-active');
-        }
+        item.classList.toggle('tabs-nav-item-active', i === index);
     });
 
-    // Update content panels
-    const contentPanels = sbElement.querySelectorAll<HTMLElement>('.tabs-content');
-    contentPanels.forEach((panel, i) => {
-        if (i === index) {
-            panel.classList.add('tabs-content-active');
-        } else {
-            panel.classList.remove('tabs-content-active');
-        }
+    // Update content blocks — they are the original super blocks with .tabs-content class
+    const contentBlocks = sbElement.querySelectorAll<HTMLElement>(
+        '.sb[data-type="NodeSuperBlock"].tabs-content'
+    );
+    contentBlocks.forEach((block, i) => {
+        block.classList.toggle('tabs-content-active', i === index);
     });
 
-    // Persist the active tab index via the block attribute API
+    // Persist the active tab index
     persistActiveIndex(sbElement, index);
 }
 
-/**
- * Persist the active tab index to the block's attributes.
- */
 function persistActiveIndex(sbElement: HTMLElement, index: number): void {
     const nodeId = sbElement.getAttribute('data-node-id');
     if (!nodeId) return;
@@ -314,14 +298,13 @@ function persistActiveIndex(sbElement: HTMLElement, index: number): void {
     const protyle = (sbElement as any).__tabsProtyle as Protyle | undefined;
     if (!protyle) return;
 
-    // Use the SiYuan API to update the block attribute
     fetchPost('/api/attr/setBlockAttrs', {
         id: nodeId,
         attrs: {
             'custom-tabs-active': String(index),
         },
     }, () => {
-        // Attribute updated — no need to do anything, the DOM is already updated
+        // Attribute updated
     });
 }
 
@@ -329,17 +312,10 @@ function persistActiveIndex(sbElement: HTMLElement, index: number): void {
 // Public helpers
 // ============================================================================
 
-/**
- * Switch to a specific tab on a tabs super block.
- * Can be called externally.
- */
 export function switchToTab(sbElement: HTMLElement, index: number): void {
     switchTab(sbElement, index);
 }
 
-/**
- * Get the current active tab index.
- */
 export function getActiveTabIndex(sbElement: HTMLElement): number {
     const activeItem = sbElement.querySelector('.tabs-nav-item-active');
     if (activeItem) {
@@ -348,9 +324,6 @@ export function getActiveTabIndex(sbElement: HTMLElement): number {
     return 0;
 }
 
-/**
- * Get the number of tabs in a tabs super block.
- */
 export function getTabCount(sbElement: HTMLElement): number {
     return sbElement.querySelectorAll('.tabs-nav-item').length;
 }

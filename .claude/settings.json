@@ -1,0 +1,25 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(\"/c/Program Files/Git/bin/git\" -C *)",
+      "Bash(\"/c/Program Files/GitHub CLI/gh\" *)",
+      "Bash(node scripts/auto-pr.js)",
+      "Bash(git *)",
+      "Bash(gh *)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": []
+      }
+    ],
+    "Stop": [
+      {
+        "command": "node scripts/auto-pr.js",
+        "description": "Auto-create PR on session stop"
+      }
+    ]
+  }
+}
