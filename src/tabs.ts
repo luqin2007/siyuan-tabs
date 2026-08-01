@@ -261,34 +261,26 @@ function setupTitleObservers(sbElement: HTMLElement, tabs: TabInfo[]): void {
 
 /**
  * Watch the super block for structural changes. When the editor re-renders
- * the block (e.g. after editing content), it removes our injected nav bar
- * and CSS classes. This observer detects that and re-renders the tabs.
+ * the block (e.g. after editing content or adding/deleting tabs), it removes
+ * our injected nav bar and CSS classes. This observer detects that and
+ * re-renders the tabs.
  */
 function setupDomObserver(sbElement: HTMLElement, protyle: Protyle): void {
     let reRenderTimeout: ReturnType<typeof setTimeout> | null = null;
 
-    const observer = new MutationObserver((mutations) => {
-        // Only care if the nav bar was removed
-        const navRemoved = mutations.some(m => {
-            return Array.from(m.removedNodes).some(n => {
-                return n instanceof HTMLElement && (
-                    n.classList.contains('tabs-nav') ||
-                    n.querySelector('.tabs-nav')
-                );
-            });
-        });
-
-        if (navRemoved && !reRenderTimeout) {
-            // Debounce: schedule re-render after a short delay
-            reRenderTimeout = setTimeout(() => {
-                reRenderTimeout = null;
-                // Only re-render if the nav is still missing
-                if (!sbElement.querySelector('.tabs-nav')) {
-                    cleanPreviousRender(sbElement);
-                    renderTabs(sbElement, protyle);
-                }
-            }, 100);
-        }
+    const observer = new MutationObserver(() => {
+        if (reRenderTimeout) return;
+        reRenderTimeout = setTimeout(() => {
+            reRenderTimeout = null;
+            const navMissing = !sbElement.querySelector('.tabs-nav');
+            const hasUnprocessedBlocks = sbElement.querySelectorAll(
+                '.sb[data-type="NodeSuperBlock"]:not(.tabs-content):not([custom-tabs])'
+            ).length > 0;
+            if (navMissing || hasUnprocessedBlocks) {
+                cleanPreviousRender(sbElement);
+                renderTabs(sbElement, protyle);
+            }
+        }, 150);
     });
 
     observer.observe(sbElement, {
@@ -426,17 +418,14 @@ function addTab(sbElement: HTMLElement, newIndex: number): void {
     const nodeId = sbElement.getAttribute('data-node-id');
     if (!nodeId) return;
 
-    // Find the last content block to insert after it
-    const contentBlocks = sbElement.querySelectorAll<HTMLElement>(
-        '.sb[data-type="NodeSuperBlock"].tabs-content'
-    );
-    const lastContent = contentBlocks[contentBlocks.length - 1];
-    const lastContentId = lastContent?.getAttribute('data-node-id');
+    // Find all content blocks (super blocks that are child tabs)
+    const allContentBlocks = Array.from(sbElement.querySelectorAll<HTMLElement>(
+        ':scope > .sb[data-type="NodeSuperBlock"]'
+    )).filter(el => !el.hasAttribute('custom-tabs'));
 
     const tabTitle = `Tab ${newIndex + 1}`;
     const tabContent = 'New tab content';
 
-    // Build HTML for new paragraph + super block pair
     const html = `<div data-node-id="${Lute.NewNodeID()}" data-type="NodeParagraph" class="p"><div contenteditable="true">${tabTitle}</div><div class="protyle-attr" contenteditable="false">${Constants.ZWSP}</div></div>` +
         `<div data-node-id="${Lute.NewNodeID()}" data-type="NodeSuperBlock" class="sb" data-sb-layout="row"><div class="protyle-attr" contenteditable="false">${Constants.ZWSP}</div><div data-node-id="${Lute.NewNodeID()}" data-type="NodeParagraph" class="p"><div contenteditable="true">${tabContent}</div><div class="protyle-attr" contenteditable="false">${Constants.ZWSP}</div></div></div>`;
 
@@ -445,14 +434,25 @@ function addTab(sbElement: HTMLElement, newIndex: number): void {
         data: html,
         parentID: nodeId,
     }, () => {
-        // Editor will broadcast the change and re-render; our observer restores tabs
+        // After server responds, wait for DOM update then re-render
+        setTimeout(() => {
+            const currentSb = document.querySelector(`[data-node-id="${nodeId}"]`) as HTMLElement;
+            if (currentSb) {
+                cleanPreviousRender(currentSb);
+                renderTabs(currentSb, (currentSb as any).__tabsProtyle);
+            }
+        }, 200);
     });
 }
 
 function deleteTab(sbElement: HTMLElement, index: number): void {
+    const nodeId = sbElement.getAttribute('data-node-id');
+    if (!nodeId) return;
+
+    // Parse tab infos fresh from the DOM
     const tabs = parseTabInfos(sbElement);
     if (index < 0 || index >= tabs.length) return;
-    if (tabs.length <= 1) return; // Don't delete the last tab
+    if (tabs.length <= 1) return;
 
     const tab = tabs[index];
     const titleId = tab.titleElement.getAttribute('data-node-id');
@@ -460,18 +460,26 @@ function deleteTab(sbElement: HTMLElement, index: number): void {
 
     if (!titleId || !contentId) return;
 
-    // Delete the content block first, then the title
+    // Delete content first, then title
     fetchPost('/api/block/deleteBlock', { id: contentId }, () => {
         fetchPost('/api/block/deleteBlock', { id: titleId }, () => {
-            // If we deleted the active tab, switch to the first tab
+            // Update active index if needed
             const currentActive = parseInt(sbElement.getAttribute('custom-tabs-active') || '0', 10);
             if (currentActive >= index) {
-                const newActive = Math.max(0, index - 1);
+                const newActive = Math.max(0, currentActive - 1);
                 fetchPost('/api/attr/setBlockAttrs', {
-                    id: sbElement.getAttribute('data-node-id'),
+                    id: nodeId,
                     attrs: { 'custom-tabs-active': String(newActive) },
                 }, () => {});
             }
+            // Re-render after DOM update
+            setTimeout(() => {
+                const currentSb = document.querySelector(`[data-node-id="${nodeId}"]`) as HTMLElement;
+                if (currentSb) {
+                    cleanPreviousRender(currentSb);
+                    renderTabs(currentSb, (currentSb as any).__tabsProtyle);
+                }
+            }, 200);
         });
     });
 }

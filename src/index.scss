@@ -37,6 +37,8 @@
 /* ---------- Tab Navigation Item ---------- */
 .sb[custom-tabs] .tabs-nav-item {
   position: relative;
+  display: inline-flex;
+  align-items: center;
   cursor: pointer;
   padding: 5px 16px;
   font-size: 16px;
