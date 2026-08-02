@@ -10,7 +10,12 @@
  * SiYuan's editor can always find them. Only CSS classes are toggled.
  */
 
-import { Protyle, fetchPost } from "siyuan";
+import { Protyle, fetchPost, Constants } from "siyuan";
+
+// Lute is a global in SiYuan's runtime, not importable as a module
+declare const Lute: {
+    NewNodeID(): string;
+};
 
 // ============================================================================
 // Types
@@ -45,20 +50,25 @@ const DEFAULT_CONFIG: TabsConfig = {
 // Public API
 // ============================================================================
 
+const TABS_VERSION = "2"; // Bump when DOM structure changes
+
 /**
  * Main entry point. Called when a document is loaded or dynamic content is appended.
- * Finds all unprocessed tabs super blocks and renders them.
+ * Finds all unprocessed or outdated tabs super blocks and renders them.
  */
 export function processTabs(protyle: Protyle): void {
     const wysiwygElement = protyle.wysiwyg?.element;
     if (!wysiwygElement) return;
 
+    // Process unrendered tabs AND tabs with outdated version
     const sbElements = wysiwygElement.querySelectorAll<HTMLElement>(
-        '.sb[custom-tabs]:not([data-tabs-rendered])'
+        '.sb[custom-tabs]:not([data-tabs-version="' + TABS_VERSION + '"])'
     );
 
     sbElements.forEach((sbElement) => {
         try {
+            // Clean up any previous rendering artifacts
+            cleanPreviousRender(sbElement);
             renderTabs(sbElement, protyle);
         } catch (e) {
             console.error('[siyuan-tabs] Failed to render tabs:', e);
@@ -69,6 +79,43 @@ export function processTabs(protyle: Protyle): void {
 // ============================================================================
 // Rendering
 // ============================================================================
+
+/**
+ * Clean up any artifacts from a previous render pass (old nav bars, wrapper divs).
+ * This is needed when the plugin version changes and tabs need re-rendering.
+ */
+function cleanPreviousRender(sbElement: HTMLElement): void {
+    // Remove old nav bars
+    sbElement.querySelectorAll('.tabs-nav').forEach(el => el.remove());
+
+    // Remove old wrapper divs (tabs-contents)
+    sbElement.querySelectorAll('.tabs-contents').forEach(el => {
+        // Move children back to the parent before removing the wrapper
+        while (el.firstChild) {
+            el.parentNode!.insertBefore(el.firstChild, el);
+        }
+        el.remove();
+    });
+
+    // Remove old tabs-content classes from content blocks
+    sbElement.querySelectorAll('.tabs-content, .tabs-content-active').forEach(el => {
+        el.classList.remove('tabs-content', 'tabs-content-active');
+    });
+
+    // Remove old title paragraph hiding
+    sbElement.querySelectorAll('.tabs-title-paragraph').forEach(el => {
+        el.classList.remove('tabs-title-paragraph');
+    });
+
+    // Remove old border classes
+    ['tabs-border-always', 'tabs-border-hover', 'tabs-border-none'].forEach(cls => {
+        sbElement.classList.remove(cls);
+    });
+
+    // Remove old version marker
+    sbElement.removeAttribute('data-tabs-rendered');
+    sbElement.removeAttribute('data-tabs-version');
+}
 
 /**
  * Render a single super block as a tabbed interface.
@@ -84,9 +131,9 @@ function renderTabs(sbElement: HTMLElement, protyle: Protyle): void {
 
     // Build the tab navigation bar and insert it at the top of the super block
     const nav = buildTabsNav(sbElement, tabs, config);
-    const firstChild = sbElement.querySelector('.protyle-attr') || sbElement.firstChild;
-    if (firstChild) {
-        firstChild.insertAdjacentElement('afterend', nav);
+    // Always prepend nav to the super block (protyle-attr position varies)
+    if (sbElement.firstChild) {
+        sbElement.insertBefore(nav, sbElement.firstChild);
     } else {
         sbElement.appendChild(nav);
     }
@@ -114,11 +161,14 @@ function renderTabs(sbElement: HTMLElement, protyle: Protyle): void {
         sbElement.style.setProperty('--tabs-border-color', config.borderColor);
     }
 
-    // Observe title paragraph changes to keep nav bar in sync
+// Observe title paragraph changes to keep nav bar in sync
     setupTitleObservers(sbElement, tabs);
 
-    // Mark as rendered
-    sbElement.setAttribute('data-tabs-rendered', 'true');
+    // Watch for editor re-renders that remove our nav bar
+    setupDomObserver(sbElement, protyle);
+
+    // Mark as rendered with version
+    sbElement.setAttribute('data-tabs-version', TABS_VERSION);
 
     // Store the protyle reference for tab switching
     (sbElement as any).__tabsProtyle = protyle;
@@ -142,7 +192,8 @@ function parseTabInfos(sbElement: HTMLElement): TabInfo[] {
     const children = Array.from(sbElement.children);
 
     const blockChildren = children.filter(
-        child => !child.classList.contains('protyle-attr')
+        child => !child.classList.contains('protyle-attr') &&
+                  !child.classList.contains('tabs-nav')
     );
 
     for (let i = 0; i < blockChildren.length - 1; i += 2) {
@@ -214,6 +265,35 @@ function setupTitleObservers(sbElement: HTMLElement, tabs: TabInfo[]): void {
     });
 }
 
+/**
+ * Watch the super block for structural changes. When the editor re-renders
+ * the block (e.g. after editing content or adding/deleting tabs), it removes
+ * our injected nav bar and CSS classes. This observer detects that and
+ * re-renders the tabs.
+ */
+function setupDomObserver(sbElement: HTMLElement, protyle: Protyle): void {
+    let reRenderTimeout: ReturnType<typeof setTimeout> | null = null;
+
+    const observer = new MutationObserver(() => {
+        if (reRenderTimeout) return;
+        reRenderTimeout = setTimeout(() => {
+            reRenderTimeout = null;
+            const navMissing = !sbElement.querySelector('.tabs-nav');
+            const hasUnprocessedBlocks = sbElement.querySelectorAll(
+                '.sb[data-type="NodeSuperBlock"]:not(.tabs-content):not([custom-tabs])'
+            ).length > 0;
+            if (navMissing || hasUnprocessedBlocks) {
+                cleanPreviousRender(sbElement);
+                renderTabs(sbElement, protyle);
+            }
+        }, 150);
+    });
+
+    observer.observe(sbElement, {
+        childList: true,
+    });
+}
+
 // ============================================================================
 // DOM Building
 // ============================================================================
@@ -245,6 +325,21 @@ function buildTabsNav(
         md.textContent = tab.title;
 
         item.appendChild(md);
+
+        // Delete button (×) on each tab
+        if (tabs.length > 1) {
+            const delBtn = document.createElement('span');
+            delBtn.className = 'tabs-nav-item-del';
+            delBtn.textContent = '×';
+            delBtn.title = 'Delete tab';
+            delBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                deleteTab(sbElement, index);
+            });
+            item.appendChild(delBtn);
+        }
+
         item.addEventListener('click', (e) => {
             handleTabClick(e, item);
         });
@@ -254,6 +349,20 @@ function buildTabsNav(
     });
 
     nav.appendChild(wrapper);
+
+    // Add tab button (+)
+    const addBtn = document.createElement('span');
+    addBtn.className = 'tabs-nav-add';
+    addBtn.textContent = '+';
+    addBtn.title = 'Add tab';
+    addBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        console.log('[siyuan-tabs] Add tab clicked');
+        addTab(sbElement, tabs.length);
+    });
+    nav.appendChild(addBtn);
+
     return nav;
 }
 
@@ -305,6 +414,80 @@ function persistActiveIndex(sbElement: HTMLElement, index: number): void {
         },
     }, () => {
         // Attribute updated
+    });
+}
+
+// ============================================================================
+// Tab Management (Add / Delete)
+// ============================================================================
+
+function addTab(sbElement: HTMLElement, newIndex: number): void {
+    const nodeId = sbElement.getAttribute('data-node-id');
+    if (!nodeId) return;
+
+    // Find all content blocks (super blocks that are child tabs)
+    const allContentBlocks = Array.from(sbElement.querySelectorAll<HTMLElement>(
+        ':scope > .sb[data-type="NodeSuperBlock"]'
+    )).filter(el => !el.hasAttribute('custom-tabs'));
+
+    const tabTitle = `Tab ${newIndex + 1}`;
+    const tabContent = 'New tab content';
+
+    const html = `<div data-node-id="${Lute.NewNodeID()}" data-type="NodeParagraph" class="p"><div contenteditable="true">${tabTitle}</div><div class="protyle-attr" contenteditable="false">${Constants.ZWSP}</div></div>` +
+        `<div data-node-id="${Lute.NewNodeID()}" data-type="NodeSuperBlock" class="sb" data-sb-layout="row"><div class="protyle-attr" contenteditable="false">${Constants.ZWSP}</div><div data-node-id="${Lute.NewNodeID()}" data-type="NodeParagraph" class="p"><div contenteditable="true">${tabContent}</div><div class="protyle-attr" contenteditable="false">${Constants.ZWSP}</div></div></div>`;
+
+    fetchPost('/api/block/appendBlock', {
+        dataType: 'dom',
+        data: html,
+        parentID: nodeId,
+    }, () => {
+        // After server responds, wait for DOM update then re-render
+        setTimeout(() => {
+            const currentSb = document.querySelector(`[data-node-id="${nodeId}"]`) as HTMLElement;
+            if (currentSb) {
+                cleanPreviousRender(currentSb);
+                renderTabs(currentSb, (currentSb as any).__tabsProtyle);
+            }
+        }, 200);
+    });
+}
+
+function deleteTab(sbElement: HTMLElement, index: number): void {
+    const nodeId = sbElement.getAttribute('data-node-id');
+    if (!nodeId) return;
+
+    // Parse tab infos fresh from the DOM
+    const tabs = parseTabInfos(sbElement);
+    if (index < 0 || index >= tabs.length) return;
+    if (tabs.length <= 1) return;
+
+    const tab = tabs[index];
+    const titleId = tab.titleElement.getAttribute('data-node-id');
+    const contentId = tab.contentElement.getAttribute('data-node-id');
+
+    if (!titleId || !contentId) return;
+
+    // Delete content first, then title
+    fetchPost('/api/block/deleteBlock', { id: contentId }, () => {
+        fetchPost('/api/block/deleteBlock', { id: titleId }, () => {
+            // Update active index if needed
+            const currentActive = parseInt(sbElement.getAttribute('custom-tabs-active') || '0', 10);
+            if (currentActive >= index) {
+                const newActive = Math.max(0, currentActive - 1);
+                fetchPost('/api/attr/setBlockAttrs', {
+                    id: nodeId,
+                    attrs: { 'custom-tabs-active': String(newActive) },
+                }, () => {});
+            }
+            // Re-render after DOM update
+            setTimeout(() => {
+                const currentSb = document.querySelector(`[data-node-id="${nodeId}"]`) as HTMLElement;
+                if (currentSb) {
+                    cleanPreviousRender(currentSb);
+                    renderTabs(currentSb, (currentSb as any).__tabsProtyle);
+                }
+            }, 200);
+        });
     });
 }
 

@@ -37,6 +37,8 @@
 /* ---------- Tab Navigation Item ---------- */
 .sb[custom-tabs] .tabs-nav-item {
   position: relative;
+  display: inline-flex;
+  align-items: center;
   cursor: pointer;
   padding: 5px 16px;
   font-size: 16px;
@@ -64,6 +66,55 @@
 
 .sb[custom-tabs] .tabs-nav-item:not(.tabs-nav-item-active):hover {
   border-color: var(--tabs-nav-item-hover-color);
+}
+
+/* ---------- Tab Add / Delete Buttons ---------- */
+.sb[custom-tabs] .tabs-nav-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: auto 2px;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--b3-theme-on-surface-light);
+  cursor: pointer;
+  border-radius: 4px;
+  opacity: 0;
+  transition: opacity 0.15s;
+  flex-shrink: 0;
+}
+.sb[custom-tabs]:hover .tabs-nav-add {
+  opacity: 1;
+}
+.sb[custom-tabs] .tabs-nav-add:hover {
+  color: var(--b3-theme-primary);
+  background: var(--b3-theme-primary-lightest);
+}
+
+.sb[custom-tabs] .tabs-nav-item-del {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin-left: 4px;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--b3-theme-on-surface-light);
+  cursor: pointer;
+  border-radius: 3px;
+  opacity: 0;
+  transition: opacity 0.15s;
+  vertical-align: middle;
+}
+.sb[custom-tabs] .tabs-nav-item:hover .tabs-nav-item-del {
+  opacity: 1;
+}
+.sb[custom-tabs] .tabs-nav-item-del:hover {
+  color: var(--b3-theme-error);
+  background: var(--b3-theme-error-lightest);
 }
 
 /* ---------- Tab Contents ---------- */

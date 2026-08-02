@@ -4,11 +4,15 @@ import {
     getFrontend,
     showMessage,
     Constants,
+    Lute,
 } from "siyuan";
 import "./index.scss";
 
 import { processTabs } from "./tabs";
 import { SettingUtils } from "./libs/setting-utils";
+
+// Base64 encoded tab icon (32x32 PNG)
+const TAB_ICON_BASE64 = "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";
 
 const STORAGE_NAME = "tabs-config";
 
@@ -45,7 +49,7 @@ export default class TabsPlugin extends Plugin {
                 "insert tabs",
                 "插入标签页",
             ],
-            html: `<div class="b3-list-item__first"><span class="b3-list-item__text">${this.i18n.insertTabs}</span><span class="b3-list-item__meta">📑</span></div>`,
+            html: `<div class="b3-list-item__first"><span class="b3-list-item__text">${this.i18n.insertTabs}</span><span class="b3-list-item__meta"><img src="data:image/png;base64,${TAB_ICON_BASE64}" style="width:20px;height:20px;vertical-align:middle"></span></div>`,
             id: "insertTabs",
             callback: (protyle: Protyle) => {
                 this.createTabs(protyle);
